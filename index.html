@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <link rel="icon" href="data:,">
+  <title>Word Runner 3D</title>
+  <style>
+    :root {
+      --ink: #182020;
+      --cream: #f7f3e8;
+      --orange: #ff6b35;
+      --green: #1aa179;
+      --gold: #ffc857;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    body {
+      font-family: Inter, ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+      color: var(--ink);
+      background: #79c9ef;
+      touch-action: none;
+    }
+    #game {
+      position: relative;
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, #78bfe8 0%, #bde3ef 56%, #d9edda 56%, #d9edda 100%);
+    }
+    .cloud { position:absolute; width:110px; height:34px; border-radius:30px; background:rgba(255,255,255,.78); filter:blur(.2px); }
+    .cloud::before,.cloud::after { content:""; position:absolute; border-radius:50%; background:inherit; }
+    .cloud::before { width:50px;height:50px;left:17px;bottom:8px; }
+    .cloud::after { width:62px;height:62px;right:13px;bottom:5px; }
+    .c1 { left:7%; top:12%; transform:scale(.75); } .c2 { right:9%; top:20%; transform:scale(.55); }
+    .sun { position:absolute; right:10%; top:9%; width:74px;height:74px;border-radius:50%; background:#ffe284; box-shadow:0 0 40px rgba(255,226,132,.9); }
+    .hills { position:absolute; left:-10%; right:-10%; bottom:37%; height:24%; overflow:hidden; }
+    .hill { position:absolute; bottom:-65%; width:55%; height:100%; border-radius:50% 50% 0 0; background:#70b78a; }
+    .hill.h1 { left:-8%; } .hill.h2 { left:28%; bottom:-55%; background:#82c298; } .hill.h3 { right:-8%; background:#69a981; }
+    .track {
+      position:absolute; left:50%; bottom:-12%; width:min(72vw,760px); height:62%;
+      transform:translateX(-50%);
+      clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);
+      background:
+        linear-gradient(90deg, transparent 49.6%, rgba(90,126,73,.18) 49.6%, rgba(90,126,73,.18) 50.4%, transparent 50.4%),
+        repeating-linear-gradient(172deg, #dccb9c 0 34px, #d4c18e 34px 38px);
+      box-shadow:inset 0 0 70px rgba(113,93,49,.12);
+    }
+    .track::before {
+      content:""; position:absolute; inset:0;
+      background:repeating-linear-gradient(172deg, transparent 0 48px, rgba(255,255,255,.22) 48px 52px);
+      clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);
+    }
+    .grass-edge { position:absolute; width:58%; height:7px; bottom:39%; left:21%; background:#67a86d; border-radius:50%; filter:blur(1px); }
+
+    .topbar {
+      position:absolute; z-index:20; top:20px; left:24px; right:24px;
+      display:flex; align-items:flex-start; justify-content:space-between; pointer-events:none;
+    }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .brand-mark { width:42px; height:42px; border:3px solid var(--ink); border-radius:13px; background:var(--gold); transform:rotate(-4deg); display:grid; place-items:center; box-shadow:3px 4px 0 rgba(24,32,32,.12); font-weight:1000; }
+    .brand-name { font-size:16px; line-height:.9; font-weight:1000; letter-spacing:-.6px; text-transform:uppercase; }
+    .brand-name span { display:block; color:#fff; -webkit-text-stroke:1px var(--ink); text-shadow:2px 2px 0 var(--ink); }
+    .stats { display:flex; gap:8px; }
+    .pill { min-width:82px; height:44px; border:2px solid rgba(24,32,32,.7); border-radius:14px; background:rgba(255,255,255,.88); display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 0 rgba(24,32,32,.12); font-weight:900; }
+    .pill small { display:block; font-size:9px; line-height:1; opacity:.58; text-transform:uppercase; letter-spacing:.8px; }
+    .pill strong { display:block; font-size:17px; line-height:1.1; }
+    .coin { width:24px; height:24px; border-radius:50%; background:var(--gold); border:2px solid #d89a28; display:grid; place-items:center; color:#9b6918; font-size:13px; }
+
+    .prompt {
+      position:absolute; z-index:15; left:50%; top:18%; transform:translateX(-50%);
+      min-width:260px; text-align:center;
+    }
+    .prompt small { display:block; margin-bottom:7px; font-size:12px; font-weight:900; letter-spacing:2px; text-transform:uppercase; color:rgba(24,32,32,.58); }
+    .prompt-word {
+      display:inline-block; padding:10px 22px 9px;
+      border:3px solid var(--ink); border-radius:18px;
+      background:#fffdf5; box-shadow:5px 6px 0 rgba(24,32,32,.15);
+      font-size:36px; line-height:1; font-weight:1000; letter-spacing:-1px;
+    }
+
+    .lanes { position:absolute; z-index:10; left:50%; bottom:12%; width:min(68vw,680px); height:47%; transform:translateX(-50%); pointer-events:none; }
+    .gate {
+      --x:0; position:absolute; width:132px; height:82px; left:50%; bottom:var(--bottom,52%);
+      transform:translateX(calc(-50% + var(--x))) scale(var(--scale,1));
+      display:flex; align-items:center; justify-content:center;
+      border:4px solid var(--ink); border-radius:22px;
+      background:var(--gate, #fff);
+      box-shadow:7px 8px 0 rgba(24,32,32,.16);
+      color:var(--ink); font-size:24px; font-weight:1000;
+      transition:bottom .08s linear, transform .08s linear;
+    }
+    .gate.correct { --gate:#9ae1b4; } .gate.wrong { --gate:#ffc0a6; }
+
+    .runner {
+      position:absolute; z-index:12; left:50%; bottom:13%; width:98px;height:128px;
+      transform:translateX(-50%); transition:transform .16s cubic-bezier(.2,.8,.2,1), left .16s ease;
+    }
+    .runner-body { position:absolute; left:31px; bottom:22px; width:48px;height:62px;border:4px solid var(--ink); border-radius:18px 18px 12px 12px; background:#ff7252; transform:rotate(-2deg); }
+    .runner-head { position:absolute; z-index:2; left:34px; top:5px; width:48px;height:48px;border:4px solid var(--ink); border-radius:50%; background:#f5bc87; }
+    .runner-head::before { content:""; position:absolute; left:-3px; top:-8px; width:43px;height:22px;border:4px solid var(--ink);border-bottom:0;border-radius:26px 26px 5px 5px;background:#54382d; }
+    .runner-head::after { content:""; position:absolute; right:-10px; top:19px; width:13px;height:13px;border:3px solid var(--ink);border-radius:50%;background:#1aa179; }
+    .arm { position:absolute; width:16px;height:55px;border:4px solid var(--ink);border-radius:12px;background:#f5bc87;top:57px; }
+    .arm.left { left:16px; transform:rotate(26deg); } .arm.right { right:13px;transform:rotate(-28deg); }
+    .leg { position:absolute; width:20px;height:48px;border:4px solid var(--ink);border-radius:10px;background:#4b78a8;bottom:-11px; }
+    .leg.left { left:31px;transform:rotate(7deg); } .leg.right { right:20px;transform:rotate(-8deg); }
+    .shoe { position:absolute; bottom:-14px; width:28px;height:14px;border:3px solid var(--ink);border-radius:12px 12px 5px 5px;background:#fffdf5; }
+    .shoe.left { left:23px; } .shoe.right { right:10px; }
+    .runner.running { animation:bounce .38s infinite alternate ease-in-out; }
+    @keyframes bounce { to { margin-bottom:-5px; } }
+
+    .controls { position:absolute; z-index:30; left:0; right:0; bottom:18px; display:flex; justify-content:space-between; padding:0 22px; pointer-events:none; }
+    .control { pointer-events:auto; width:64px;height:64px;border:3px solid var(--ink);border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 5px 0 rgba(24,32,32,.16);display:grid;place-items:center;font-size:28px;font-weight:1000; }
+    .control:active { transform:translateY(3px); box-shadow:0 2px 0 rgba(24,32,32,.16); }
+    #startBtn { position:absolute; z-index:40; left:50%; bottom:10%; transform:translateX(-50%); border:3px solid var(--ink);border-radius:18px;background:var(--orange);color:#fff;padding:14px 28px;font-size:18px;font-weight:1000;box-shadow:5px 7px 0 rgba(24,32,32,.18);cursor:pointer; }
+    #startBtn.hidden { display:none; }
+    .overlay { position:absolute;z-index:35;inset:0;display:grid;place-items:center;background:rgba(28,43,43,.22);backdrop-filter:blur(3px); }
+    .overlay.hidden { display:none; }
+    .card { width:min(370px, calc(100% - 40px)); text-align:center; border:4px solid var(--ink);border-radius:26px;background:#fffdf5;padding:28px 24px;box-shadow:9px 11px 0 rgba(24,32,32,.18); }
+    .card h1 { margin:0 0 6px;font-size:42px;letter-spacing:-2px; }
+    .card p { margin:0 0 18px;font-weight:700;opacity:.7; }
+    .card button { border:3px solid var(--ink);border-radius:14px;background:var(--gold);padding:12px 24px;font-weight:1000;font-size:16px;box-shadow:4px 5px 0 rgba(24,32,32,.16);cursor:pointer; }
+    .toast { position:absolute;z-index:50;left:50%;top:31%;transform:translate(-50%,-20px);opacity:0;padding:9px 15px;border:2px solid var(--ink);border-radius:12px;background:#fff;font-weight:1000;transition:.25s;pointer-events:none; }
+    .toast.show { opacity:1;transform:translate(-50%,0); }
+
+    @media (max-width:600px) {
+      .topbar { top:12px;left:12px;right:12px; }
+      .brand-name { display:none; } .brand-mark { width:38px;height:38px;font-size:14px; }
+      .stats { gap:5px; }.pill { min-width:68px;height:40px; }
+      .prompt { top:16%; }.prompt-word { font-size:29px;padding:8px 16px; }
+      .lanes { width:100%;height:49%; }.gate { width:96px;height:66px;font-size:19px;border-width:3px;border-radius:17px; }
+      .runner { bottom:11%;transform:translateX(-50%) scale(.82); }.controls { bottom:12px;padding:0 10px; }
+      .sun { width:58px;height:58px;right:7%; }.cloud.c1 { left:-2%; }
+    }
+  </style>
+</head>
+<body>
+  <main id="game">
+    <div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div>
+    <div class="hills"><div class="hill h1"></div><div class="hill h2"></div><div class="hill h3"></div></div>
+    <div class="track"></div><div class="grass-edge"></div>
+    <header class="topbar">
+      <div class="brand"><div class="brand-mark">WR</div><div class="brand-name">Word <span>Runner</span></div></div>
+      <div class="stats">
+        <div class="pill"><div class="coin">$</div><div><small>Coins</small><strong id="coins">120</strong></div></div>
+        <div class="pill"><div><small>Distance</small><strong id="distance">0 m</strong></div></div>
+      </div>
+    </header>
+    <div class="prompt"><small>Find the meaning</small><div class="prompt-word" id="promptWord">Brave</div></div>
+    <div class="lanes" id="lanes">
+      <div class="gate correct" data-lane="-1" style="--bottom:54%;--scale:.72;--x:-172px">Fearless</div>
+      <div class="gate wrong" data-lane="0" style="--bottom:54%;--scale:.72;--x:0px">Sleepy</div>
+      <div class="gate wrong" data-lane="1" style="--bottom:54%;--scale:.72;--x:172px">Tiny</div>
+    </div>
+    <div class="runner" id="runner"><div class="arm left"></div><div class="arm right"></div><div class="runner-head"></div><div class="runner-body"></div><div class="leg left"></div><div class="leg right"></div><div class="shoe left"></div><div class="shoe right"></div></div>
+    <div class="controls"><button class="control" id="leftBtn" aria-label="Move left">‹</button><button class="control" id="rightBtn" aria-label="Move right">›</button></div>
+    <button id="startBtn">START RUN</button>
+    <div class="overlay hidden" id="overlay"><div class="card"><h1 id="endTitle">Great run!</h1><p id="endText">You collected 5 words.</p><button id="againBtn">Run again</button></div></div>
+    <div class="toast" id="toast">Nice!</div>
+  </main>
+  <script>
+    const words = [
+      {word:"Brave", choices:["Fearless","Sleepy","Tiny"], correct:"Fearless"},
+      {word:"Rapid", choices:["Slow","Quick","Heavy"], correct:"Quick"},
+      {word:"Ancient", choices:["Modern","Old","Bright"], correct:"Old"},
+      {word:"Generous", choices:["Giving","Quiet","Angry"], correct:"Giving"},
+      {word:"Fragile", choices:["Strong","Delicate","Loud"], correct:"Delicate"},
+      {word:"Joyful", choices:["Happy","Sad","Serious"], correct:"Happy"}
+    ];
+    const runner=document.getElementById("runner"), lanes=document.getElementById("lanes");
+    const promptWord=document.getElementById("promptWord"), distanceEl=document.getElementById("distance"), coinsEl=document.getElementById("coins");
+    const startBtn=document.getElementById("startBtn"), overlay=document.getElementById("overlay"), toast=document.getElementById("toast");
+    let lane=0, index=0, distance=0, coins=120, running=false, raf=0, gateStep=0, collected=0;
+    const positions=[-172,0,172];
+    function setLane(n){ lane=Math.max(-1,Math.min(1,n)); runner.style.left=`calc(50% + ${lane*172}px)`; }
+    document.getElementById("leftBtn").onclick=()=>setLane(lane-1);
+    document.getElementById("rightBtn").onclick=()=>setLane(lane+1);
+    window.addEventListener("keydown",e=>{ if(e.key==="ArrowLeft"||e.key==="a")setLane(lane-1); if(e.key==="ArrowRight"||e.key==="d")setLane(lane+1); });
+    let touchX=0;
+    document.getElementById("game").addEventListener("touchstart",e=>touchX=e.changedTouches[0].clientX,{passive:true});
+    document.getElementById("game").addEventListener("touchend",e=>{ const dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>24)setLane(lane+(dx>0?1:-1)); },{passive:true});
+
+    function setupRound(){
+      const item=words[index%words.length];
+      promptWord.textContent=item.word;
+      const gateEls=[...lanes.querySelectorAll(".gate")];
+      gateEls.forEach((g,i)=>{
+        g.textContent=item.choices[i];
+        g.className="gate "+(item.choices[i]==item.correct?"correct":"wrong");
+        g.style.setProperty("--bottom","54%");
+        g.style.setProperty("--scale",".72");
+        g.style.setProperty("--x",positions[i]+"px");
+      });
+      setLane(0); gateStep=0;
+    }
+    function showToast(text){ toast.textContent=text;toast.classList.add("show");setTimeout(()=>toast.classList.remove("show"),700); }
+    function tick(){
+      if(!running)return;
+      gateStep+=.012;
+      const gates=[...lanes.querySelectorAll(".gate")];
+      gates.forEach(g=>{
+        const bottom=54-gateStep*60;
+        const scale=.72+gateStep*.9;
+        g.style.setProperty("--bottom",bottom+"%");
+        g.style.setProperty("--scale",scale);
+        const laneIndex=Number(g.dataset.lane);
+        g.style.setProperty("--x",positions[laneIndex+1]+"px");
+      });
+      distance+=0.08;
+      distanceEl.textContent=Math.floor(distance)+" m";
+      if(gateStep>=1){
+        const item=words[index%words.length], gate=gates.find(g=>g.textContent===item.correct);
+        const correctLane=Number(gate.dataset.lane);
+        if(lane===correctLane){coins+=10;collected++;coinsEl.textContent=coins;showToast("+10 coins");}
+        else { showToast("Try another lane"); }
+        index++; setupRound();
+      }
+      raf=requestAnimationFrame(tick);
+    }
+    function start(){
+      running=true;startBtn.classList.add("hidden");overlay.classList.add("hidden");
+      runner.classList.add("running");index=0;distance=0;coins=120;collected=0;coinsEl.textContent=coins;
+      setupRound();cancelAnimationFrame(raf);tick();
+    }
+    startBtn.onclick=start;document.getElementById("againBtn").onclick=start;
+  </script>
+</body>
+</html>
